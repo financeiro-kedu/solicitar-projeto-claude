@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solicitar projeto com Claude</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #f4f5f7;
+    margin: 0;
+    padding: 32px 16px;
+    color: #1f2329;
+    line-height: 1.5;
+  }
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 8px 24px rgba(0,0,0,0.06);
+    overflow: hidden;
+  }
+  .header {
+    background: linear-gradient(135deg, #c96442 0%, #a04a30 100%);
+    color: white;
+    padding: 28px 32px;
+  }
+  .header h1 {
+    margin: 0 0 6px;
+    font-size: 24px;
+    font-weight: 600;
+  }
+  .header p {
+    margin: 0;
+    opacity: 0.92;
+    font-size: 14px;
+  }
+  form {
+    padding: 28px 32px 32px;
+  }
+  .field {
+    margin-bottom: 24px;
+  }
+  label.q {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 8px;
+    font-size: 15px;
+    color: #1f2329;
+  }
+  .req { color: #c96442; margin-left: 2px; }
+  .hint {
+    font-size: 13px;
+    color: #5f6b7a;
+    margin: 0 0 10px;
+  }
+  input[type="text"], textarea, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d6dae0;
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: inherit;
+    background: #fff;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input[type="text"]:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: #c96442;
+    box-shadow: 0 0 0 3px rgba(201,100,66,0.15);
+  }
+  textarea.desc {
+    height: 320px;
+    resize: vertical;
+    min-height: 200px;
+  }
+  .options { display: flex; flex-direction: column; gap: 8px; }
+  .option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #e3e6eb;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .option:hover { background: #fafbfc; border-color: #c96442; }
+  .option input { margin-top: 3px; cursor: pointer; }
+  .option span { flex: 1; font-size: 14px; }
+  .other-input {
+    margin-top: 6px;
+    margin-left: 26px;
+    width: calc(100% - 26px);
+    display: none;
+  }
+  .other-input.show { display: block; }
+  .sub-question {
+    display: none;
+    margin-top: 12px;
+    margin-left: 26px;
+    padding: 14px 16px;
+    background: #fafbfc;
+    border-left: 3px solid #c96442;
+    border-radius: 6px;
+  }
+  .sub-question.show { display: block; }
+  .sub-question .sub-label {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 8px;
+    color: #1f2329;
+  }
+  .sub-question .hint { margin-bottom: 10px; }
+  .submit-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 16px;
+    margin-top: 8px;
+  }
+  button {
+    background: #c96442;
+    color: white;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover:not(:disabled) { background: #a04a30; }
+  button:disabled { background: #b0b6bf; cursor: not-allowed; }
+  .status { font-size: 14px; color: #5f6b7a; }
+  .status.ok { color: #1f7a4c; }
+  .status.err { color: #c0392b; }
+  .success-card {
+    display: none;
+    text-align: center;
+    padding: 48px 32px;
+  }
+  .success-card.show { display: block; }
+  .success-card h2 { color: #1f7a4c; margin: 0 0 12px; }
+  .success-card p { color: #5f6b7a; margin: 0 0 20px; }
+  .success-card button { background: #5f6b7a; }
+  .success-card button:hover { background: #1f2329; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Solicitar projeto com Claude</h1>
+      <p>Preencha as informações abaixo para que o time avalie e priorize seu pedido.</p>
+    </div>
+
+    <form id="projForm" novalidate>
+      <!-- 1. Nome -->
+      <div class="field">
+        <label class="q" for="nome">Nome<span class="req">*</span></label>
+        <input type="text" id="nome" name="nome" required>
+      </div>
+
+      <!-- 2. Nome do projeto -->
+      <div class="field">
+        <label class="q" for="projeto">Nome do projeto<span class="req">*</span></label>
+        <input type="text" id="projeto" name="projeto" required>
+      </div>
+
+      <!-- 3. Descrição -->
+      <div class="field">
+        <label class="q" for="descricao">Descrição do problema ou oportunidade<span class="req">*</span></label>
+        <p class="hint">Descreva com o máximo de detalhes possível. Quanto mais contexto, melhor a avaliação.</p>
+        <textarea class="desc" id="descricao" name="descricao" required></textarea>
+      </div>
+
+      <!-- 4. Como o Claude será usado -->
+      <div class="field">
+        <label class="q">Como o Claude será usado?<span class="req">*</span></label>
+        <div class="options" id="usoOptions">
+          <label class="option"><input type="radio" name="uso" value="Automação de tarefas repetitivas" required><span>Automação de tarefas repetitivas</span></label>
+          <label class="option"><input type="radio" name="uso" value="Análise de dados e relatórios"><span>Análise de dados e relatórios</span></label>
+          <label class="option"><input type="radio" name="uso" value="Geração de conteúdo ou documentos"><span>Geração de conteúdo ou documentos</span></label>
+          <label class="option"><input type="radio" name="uso" value="Apoio à tomada de decisão"><span>Apoio à tomada de decisão</span></label>
+          <label class="option"><input type="radio" name="uso" value="Integração com sistemas internos" id="usoIntegracao"><span>Integração com sistemas internos</span></label>
+          <label class="option"><input type="radio" name="uso" value="__other__" id="usoOther"><span>Outro</span></label>
+        </div>
+        <input type="text" class="other-input" id="usoOtherText" name="uso_outro" placeholder="Descreva o uso">
+
+        <!-- Sub-pergunta: aparece só ao selecionar Integração -->
+        <div class="sub-question" id="sistemasBox">
+          <div class="sub-label">Quais sistemas você quer integrar?<span class="req">*</span></div>
+          <p class="hint">Marque um ou mais.</p>
+          <div class="options">
+            <label class="option"><input type="checkbox" name="sistemas" value="Sistema de desconto"><span>Sistema de desconto</span></label>
+            <label class="option"><input type="checkbox" name="sistemas" value="Sankhya"><span>Sankhya</span></label>
+            <label class="option"><input type="checkbox" name="sistemas" value="GLPI"><span>GLPI</span></label>
+            <label class="option"><input type="checkbox" name="sistemas" value="Nocodb"><span>Nocodb</span></label>
+            <label class="option"><input type="checkbox" name="sistemas" value="Planilhas"><span>Planilhas</span></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Tipos de dados (checkbox, min 1) -->
+      <div class="field">
+        <label class="q">Quais tipos de dados serão usados?<span class="req">*</span></label>
+        <p class="hint">Marque pelo menos uma opção.</p>
+        <div class="options" id="dadosOptions">
+          <label class="option"><input type="checkbox" name="dados" value="Planilhas e arquivos internos"><span>Planilhas e arquivos internos</span></label>
+          <label class="option"><input type="checkbox" name="dados" value="Dados de clientes"><span>Dados de clientes</span></label>
+          <label class="option"><input type="checkbox" name="dados" value="Dados financeiros"><span>Dados financeiros</span></label>
+          <label class="option"><input type="checkbox" name="dados" value="Documentos e PDFs"><span>Documentos e PDFs</span></label>
+          <label class="option"><input type="checkbox" name="dados" value="Dados públicos da web"><span>Dados públicos da web</span></label>
+          <label class="option"><input type="checkbox" name="dados" value="__other__" id="dadosOther"><span>Outro</span></label>
+        </div>
+        <input type="text" class="other-input" id="dadosOtherText" name="dados_outro" placeholder="Descreva o tipo de dado">
+      </div>
+
+      <!-- 6. Dados sensíveis -->
+      <div class="field">
+        <label class="q">Os dados são sensíveis?<span class="req">*</span></label>
+        <div class="options">
+          <label class="option"><input type="radio" name="sensivel" value="Sim" required><span>Sim</span></label>
+          <label class="option"><input type="radio" name="sensivel" value="Não"><span>Não</span></label>
+          <label class="option"><input type="radio" name="sensivel" value="Não sei"><span>Não sei</span></label>
+        </div>
+      </div>
+
+      <!-- 7. Prioridade -->
+      <div class="field">
+        <label class="q">Prioridade do projeto<span class="req">*</span></label>
+        <div class="options">
+          <label class="option"><input type="radio" name="prioridade" value="Alta" required><span>Alta — preciso para ontem</span></label>
+          <label class="option"><input type="radio" name="prioridade" value="Média"><span>Média — nas próximas semanas</span></label>
+          <label class="option"><input type="radio" name="prioridade" value="Baixa"><span>Baixa — quando for possível</span></label>
+        </div>
+      </div>
+
+      <!-- 8. Observações -->
+      <div class="field">
+        <label class="q" for="obs">Observações adicionais</label>
+        <textarea id="obs" name="observacoes" rows="4" style="resize:vertical;"></textarea>
+      </div>
+
+      <div class="submit-row">
+        <span class="status" id="status"></span>
+        <button type="submit" id="submitBtn">Enviar solicitação</button>
+      </div>
+    </form>
+
+    <div class="success-card" id="successCard">
+      <h2>Solicitação enviada!</h2>
+      <p>Recebemos seu pedido. O time vai avaliar e retornar em breve.</p>
+      <button onclick="location.reload()">Enviar outra solicitação</button>
+    </div>
+  </div>
+
+<script>
+  const FORMSPREE_URL = "https://formspree.io/f/xzdwwgbl";
+
+  // Toggle "Outro" inputs
+  document.getElementById('usoOther').addEventListener('change', e => {
+    document.getElementById('usoOtherText').classList.toggle('show', e.target.checked);
+  });
+  document.querySelectorAll('input[name="uso"]').forEach(r => {
+    r.addEventListener('change', () => {
+      if (r.value !== '__other__' && r.checked) {
+        document.getElementById('usoOtherText').classList.remove('show');
+      }
+      // Mostra/esconde a sub-pergunta de sistemas
+      const sistemasBox = document.getElementById('sistemasBox');
+      if (document.getElementById('usoIntegracao').checked) {
+        sistemasBox.classList.add('show');
+      } else {
+        sistemasBox.classList.remove('show');
+        // limpa marcações ao trocar
+        sistemasBox.querySelectorAll('input[type="checkbox"]').forEach(c => c.checked = false);
+      }
+    });
+  });
+  document.getElementById('dadosOther').addEventListener('change', e => {
+    document.getElementById('dadosOtherText').classList.toggle('show', e.target.checked);
+  });
+
+  const form = document.getElementById('projForm');
+  const statusEl = document.getElementById('status');
+  const btn = document.getElementById('submitBtn');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    statusEl.textContent = '';
+    statusEl.className = 'status';
+
+    // Custom validation: ao menos 1 checkbox em "dados"
+    const dadosMarcados = form.querySelectorAll('input[name="dados"]:checked');
+    if (dadosMarcados.length === 0) {
+      statusEl.textContent = 'Selecione ao menos um tipo de dado.';
+      statusEl.className = 'status err';
+      return;
+    }
+
+    // Se escolheu Integração, exige ao menos 1 sistema
+    if (document.getElementById('usoIntegracao').checked) {
+      const sistemasMarcados = form.querySelectorAll('input[name="sistemas"]:checked');
+      if (sistemasMarcados.length === 0) {
+        statusEl.textContent = 'Selecione ao menos um sistema para integrar.';
+        statusEl.className = 'status err';
+        return;
+      }
+    }
+
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+
+    btn.disabled = true;
+    statusEl.textContent = 'Enviando...';
+
+    const data = new FormData(form);
+    // Substitui "__other__" pelo texto digitado
+    if (data.get('uso') === '__other__') {
+      data.set('uso', data.get('uso_outro') || 'Outro (não especificado)');
+    }
+    // Junta checkboxes "dados" em string única, tratando "outro"
+    const dadosVals = Array.from(dadosMarcados).map(c => c.value);
+    const idxOther = dadosVals.indexOf('__other__');
+    if (idxOther > -1) {
+      dadosVals[idxOther] = data.get('dados_outro') || 'Outro (não especificado)';
+    }
+    data.delete('dados');
+    data.set('dados', dadosVals.join(', '));
+
+    // Junta sistemas em string única (se houver)
+    const sistemasMarcados = form.querySelectorAll('input[name="sistemas"]:checked');
+    if (sistemasMarcados.length > 0) {
+      const sistemasVals = Array.from(sistemasMarcados).map(c => c.value);
+      data.delete('sistemas');
+      data.set('sistemas', sistemasVals.join(', '));
+    } else {
+      data.delete('sistemas');
+    }
+
+    try {
+      const res = await fetch(FORMSPREE_URL, {
+        method: 'POST',
+        body: data,
+        headers: { 'Accept': 'application/json' }
+      });
+      if (res.ok) {
+        form.style.display = 'none';
+        document.getElementById('successCard').classList.add('show');
+      } else {
+        const j = await res.json().catch(() => ({}));
+        statusEl.textContent = j.error || 'Erro ao enviar. Tente novamente.';
+        statusEl.className = 'status err';
+        btn.disabled = false;
+      }
+    } catch (err) {
+      statusEl.textContent = 'Falha de conexão. Verifique sua internet.';
+      statusEl.className = 'status err';
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
